@@ -4,6 +4,18 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>TLH Sports Fest 2027 — Official Registration</title>
+  <meta name="description" content="Register for TLH Sports Fest 2027 — ground games, indoor games, e-games and workshops. Sat 30 & Sun 31 January 2027 at TLH Canal Campus.">
+  <meta name="theme-color" content="#A30B0B">
+  <meta property="og:type" content="website">
+  <meta property="og:title" content="TLH Sports Fest 2027 — Official Registration">
+  <meta property="og:description" content="Register for ground games, indoor games, e-games and workshops. Sat 30 & Sun 31 January 2027, TLH Canal Campus.">
+  <meta property="og:image" content="https://chhaiderumerfarooq.github.io/tlhsportsfest2027/assets/img/og-image.png">
+  <meta name="twitter:card" content="summary_large_image">
+  <link rel="icon" href="assets/img/favicon.ico" sizes="any">
+  <link rel="icon" href="assets/img/favicon-32.png" type="image/png" sizes="32x32">
+  <link rel="apple-touch-icon" href="assets/img/apple-touch-icon.png">
+  <link rel="manifest" href="site.webmanifest">
+  <link rel="preconnect" href="https://script.google.com" crossorigin>
 
   <!-- Google Fonts -->
   <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -65,6 +77,7 @@
     }
     .event-logo {
       height: 95px;
+      width: auto;
       max-width: 250px;
       object-fit: contain;
       filter: drop-shadow(0 4px 10px rgba(0,0,0,0.35));
@@ -737,6 +750,8 @@
     }
     .submit-btn.loading .btn-label { display: none; }
     .submit-btn.loading .spinner { display: block; }
+    .submit-progress { display: none; font-family: var(--font-body); font-size: 13px; letter-spacing: 0.5px; margin-top: 6px; }
+    .submit-btn.loading .submit-progress { display: block; }
     @keyframes spin { to { transform: rotate(360deg); } }
 
     /* ── Modal & Alerts ── */
@@ -845,7 +860,10 @@
   <header class="header">
     <div class="header-content">
       <div class="logo-container">
-        <img src="Logo.png" alt="TLH Sports Fest 2027 Logo" class="event-logo" onerror="this.style.display='none'">
+        <picture>
+          <source srcset="assets/img/logo-640.webp" type="image/webp">
+          <img src="assets/img/logo-320.png" width="320" height="296" alt="TLH Sports Fest 2027 Logo" class="event-logo" fetchpriority="high" onerror="this.style.display='none'">
+        </picture>
       </div>
       <h1 id="eventTitle">TLH SPORTS FEST 2027</h1>
       <p class="tagline" id="eventTagline">Ignite the Spirit of Sports 🔥</p>
@@ -1095,13 +1113,14 @@
               <img class="upload-preview-img" id="paymentPreview" alt="Payment preview">
             </div>
             <div class="error-text" id="paymentProofError" style="display:none;">Please attach screenshot of your payment receipt</div>
-            <div class="field-hint">Accepted formats: JPG, PNG, WEBP (Max 5MB)</div>
+            <div class="field-hint">Accepted formats: JPG, PNG, WEBP (photos are compressed automatically)</div>
           </div>
 
           <!-- Submit Button -->
           <button type="submit" class="submit-btn" id="submitFormBtn">
             <span class="btn-label">🚀 SUBMIT REGISTRATION</span>
             <div class="spinner"></div>
+            <span class="submit-progress" id="submitProgress" aria-live="polite"></span>
           </button>
         </div>
 
@@ -1149,7 +1168,25 @@
 
     // Roster state
     let rosterPlayers = [];
-    let paymentProofBase64 = null;
+    let paymentProofBase64 = null; // { data, name, mime, uploadedUrl }
+    let serverClockOffsetMs = 0;   // serverTime - local clock, so countdowns ignore wrong phone clocks
+    let submissionId = newSubmissionId();
+    let isSubmitting = false;
+
+    const MAX_RAW_FILE_BYTES = 20 * 1024 * 1024;   // before compression
+    const MAX_UPLOAD_FILE_BYTES = 7 * 1024 * 1024; // after compression
+    const UPLOAD_CONCURRENCY = 3;
+
+    function newSubmissionId() {
+      if (window.crypto && crypto.randomUUID) return crypto.randomUUID();
+      return 'sub-' + Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 10);
+    }
+
+    function escapeHtml(v) {
+      return String(v === undefined || v === null ? '' : v)
+        .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;').replace(/'/g, '&#39;');
+    }
 
     // ── Master Dataset matching user's exact specification ──
     const defaultMasterGames = [
@@ -1174,7 +1211,6 @@
       { sr: 16, game: "Foosball", format: "Individual", category: "Indoor Games", ageCategory: "U19, U17, U15", earlyFee: 500, regularFee: 700, players: "1 player", type: "Individual", gender: "Boys", minPlayers: 1, maxPlayers: 1, isTeamGame: false },
       { sr: 17, game: "Arm Wrestling", format: "Individual", category: "Indoor Games", ageCategory: "U19, U17, U15", earlyFee: 800, regularFee: 1000, players: "1 player", type: "Individual", gender: "Both", minPlayers: 1, maxPlayers: 1, isTeamGame: false },
       { sr: 18, game: "Snooker Junior", format: "Individual", category: "Indoor Games", ageCategory: "U15", earlyFee: 800, regularFee: 1000, players: "1 player", type: "Individual", gender: "Boys", minPlayers: 1, maxPlayers: 1, isTeamGame: false },
-      { sr: 19, game: "Mafia", format: "Team", category: "Indoor Games", ageCategory: "U19", earlyFee: 500, regularFee: 500, players: "4-8 players", type: "Team", gender: "Both", minPlayers: 4, maxPlayers: 8, isTeamGame: true },
 
       // E-Games
       { sr: 20, game: "PUBG Mobile", format: "Individual", category: "E-Games", ageCategory: "Open Category", earlyFee: 800, regularFee: 1000, players: "1 player", type: "Individual", gender: "Both", minPlayers: 1, maxPlayers: 1, isTeamGame: false },
@@ -1205,12 +1241,17 @@
       fetchBackendConfig();
     });
 
-    async function fetchBackendConfig() {
+    async function fetchBackendConfig(attempt = 1) {
       try {
-        const res = await fetch(API_URL + '?action=getConfig');
+        const res = await fetch(API_URL + '?action=getConfig', { cache: 'no-store' });
         const data = await res.json();
+        if (!data.success) throw new Error(data.error || 'Config unavailable');
         if (data.success) {
           appConfig = data;
+          if (data.serverTime) {
+            const st = new Date(data.serverTime).getTime();
+            if (!isNaN(st)) serverClockOffsetMs = st - Date.now();
+          }
           if (data.games && data.games.length > 0) {
             masterGames = data.games;
           }
@@ -1239,8 +1280,14 @@
           }
         }
       } catch (err) {
-        console.warn('Backend fetch failed, using fallback:', err);
-        initCountdowns('2027-01-15T23:59:59', '2027-01-31T23:59:59', true, true);
+        console.warn('Backend config fetch failed (attempt ' + attempt + '):', err);
+        if (attempt < 3) {
+          setTimeout(() => fetchBackendConfig(attempt + 1), 1500 * attempt);
+        } else {
+          // Keep the form usable; the server still enforces deadlines and fees on submit.
+          initCountdowns('', '', true, true);
+          showToast('Could not reach the server. Fees shown may be outdated.', 'error');
+        }
       }
     }
 
@@ -1271,66 +1318,60 @@
     function initCountdowns(ebStr, regStr, ebForceOpen, regForceOpen) {
       if (countdownTimerId) clearInterval(countdownTimerId);
 
-      const ebDate = ebStr ? new Date(ebStr) : new Date('2027-01-15T23:59:59');
-      const regDate = regStr ? new Date(regStr) : new Date('2027-01-31T23:59:59');
+      const ebDate = ebStr ? new Date(ebStr) : null;
+      const regDate = regStr ? new Date(regStr) : null;
+      let closedApplied = false;
+      let lastEbState = null;
+
+      const ebDiff = (now) => ebDate ? (isNaN(ebDate.getTime()) ? -1 : ebDate - now) : Infinity;
+      const regDiff = (now) => regDate ? (isNaN(regDate.getTime()) ? -1 : regDate - now) : Infinity;
+
+      function renderTimer(prefix, diff) {
+        const set = (id, v) => { document.getElementById(prefix + id).textContent = v; };
+        if (!isFinite(diff)) { ['Days', 'Hours', 'Mins', 'Secs'].forEach(k => set(k, '--')); return; }
+        const d = Math.max(0, diff);
+        set('Days', String(Math.floor(d / 86400000)).padStart(2, '0'));
+        set('Hours', String(Math.floor(d / 3600000) % 24).padStart(2, '0'));
+        set('Mins', String(Math.floor(d / 60000) % 60).padStart(2, '0'));
+        set('Secs', String(Math.floor(d / 1000) % 60).padStart(2, '0'));
+      }
 
       function update() {
-        const now = new Date();
+        const now = new Date(Date.now() + serverClockOffsetMs);
+
+        const ebOpen = ebForceOpen && ebDiff(now) > 0;
+        const regOpen = regForceOpen && regDiff(now) > 0;
 
         // 1. Early Bird Countdown
-        const ebDiff = (ebDate instanceof Date && !isNaN(ebDate.getTime())) ? (ebDate - now) : -1;
         const ebCard = document.getElementById('earlyBirdBox');
         const ebBadge = document.getElementById('ebStatusBadge');
-
-        if (ebForceOpen && ebDiff > 0) {
-          isEarlyBirdActive = true;
-          ebCard.classList.remove('expired');
-          ebCard.classList.add('highlight');
-          document.getElementById('ebDays').textContent = String(Math.floor(ebDiff / (1000 * 60 * 60 * 24))).padStart(2, '0');
-          document.getElementById('ebHours').textContent = String(Math.floor((ebDiff / (1000 * 60 * 60)) % 24)).padStart(2, '0');
-          document.getElementById('ebMins').textContent = String(Math.floor((ebDiff / (1000 * 60)) % 60)).padStart(2, '0');
-          document.getElementById('ebSecs').textContent = String(Math.floor((ebDiff / 1000) % 60)).padStart(2, '0');
-          ebBadge.className = 'countdown-badge open';
-          ebBadge.textContent = 'ACTIVE DISCOUNT';
-        } else {
-          isEarlyBirdActive = false;
-          ebCard.classList.remove('highlight');
-          ebCard.classList.add('expired');
-          document.getElementById('ebDays').textContent = '00';
-          document.getElementById('ebHours').textContent = '00';
-          document.getElementById('ebMins').textContent = '00';
-          document.getElementById('ebSecs').textContent = '00';
-          ebBadge.className = 'countdown-badge closed';
-          ebBadge.textContent = 'EXPIRED / CLOSED';
-        }
+        renderTimer('eb', ebOpen ? ebDiff(now) : 0);
+        ebCard.classList.toggle('highlight', ebOpen);
+        ebCard.classList.toggle('expired', !ebOpen);
+        ebBadge.className = 'countdown-badge ' + (ebOpen ? 'open' : 'closed');
+        ebBadge.textContent = ebOpen ? 'ACTIVE DISCOUNT' : 'EXPIRED / CLOSED';
 
         // 2. Regular Registration Countdown
-        const regDiff = (regDate instanceof Date && !isNaN(regDate.getTime())) ? (regDate - now) : -1;
         const regCard = document.getElementById('regularRegBox');
         const rdBadge = document.getElementById('rdStatusBadge');
+        renderTimer('rd', regOpen ? regDiff(now) : 0);
+        regCard.classList.toggle('expired', !regOpen);
+        rdBadge.className = 'countdown-badge ' + (regOpen ? 'open' : 'closed');
+        rdBadge.textContent = regOpen ? 'REGISTRATIONS OPEN' : 'CLOSED';
 
-        if (regForceOpen && regDiff > 0) {
-          isRegistrationOpen = true;
-          regCard.classList.remove('expired');
-          document.getElementById('rdDays').textContent = String(Math.floor(regDiff / (1000 * 60 * 60 * 24))).padStart(2, '0');
-          document.getElementById('rdHours').textContent = String(Math.floor((regDiff / (1000 * 60 * 60)) % 24)).padStart(2, '0');
-          document.getElementById('rdMins').textContent = String(Math.floor((regDiff / (1000 * 60)) % 60)).padStart(2, '0');
-          document.getElementById('rdSecs').textContent = String(Math.floor((regDiff / 1000) % 60)).padStart(2, '0');
-          rdBadge.className = 'countdown-badge open';
-          rdBadge.textContent = 'REGISTRATIONS OPEN';
-        } else {
-          isRegistrationOpen = false;
-          regCard.classList.add('expired');
-          document.getElementById('rdDays').textContent = '00';
-          document.getElementById('rdHours').textContent = '00';
-          document.getElementById('rdMins').textContent = '00';
-          document.getElementById('rdSecs').textContent = '00';
-          rdBadge.className = 'countdown-badge closed';
-          rdBadge.textContent = 'CLOSED';
+        isRegistrationOpen = regOpen;
+        if (!regOpen && !closedApplied) {
+          closedApplied = true;
           applyRegistrationStatusUI(false);
         }
 
-        if (selectedGame) updateFeeBanner();
+        // Re-render prices only when the early-bird state actually flips
+        if (ebOpen !== lastEbState) {
+          lastEbState = ebOpen;
+          isEarlyBirdActive = ebOpen;
+          if (selectedFormat) renderGroupedGames();
+          if (selectedGame) updateFeeBanner();
+        }
       }
 
       update();
@@ -1534,14 +1575,14 @@
           const oldFee = (isEarlyBirdActive && game.earlyFee < game.regularFee) ? `Rs. ${game.regularFee.toLocaleString()}` : '';
 
           card.innerHTML = `
-            <div class="game-badge-type">${game.format}</div>
+            <div class="game-badge-type">${escapeHtml(game.format)}</div>
             <div>
-              <div class="game-title">${game.game}</div>
+              <div class="game-title">${escapeHtml(game.game)}</div>
               <div class="game-chips">
-                <span class="game-chip">${game.category}</span>
-                <span class="game-chip">${game.ageCategory}</span>
+                <span class="game-chip">${escapeHtml(game.category)}</span>
+                <span class="game-chip">${escapeHtml(game.ageCategory)}</span>
               </div>
-              <div class="game-players">👥 ${game.players || 'Single player'}</div>
+              <div class="game-players">👥 ${escapeHtml(game.players || 'Single player')}</div>
             </div>
             <div class="game-price-box">
               <span class="game-price">Rs. ${Number(fee).toLocaleString()}</span>
@@ -1627,7 +1668,8 @@
             email: '',
             fileBase64: null,
             fileName: '',
-            fileMime: ''
+            fileMime: '',
+            uploadedUrl: ''
           });
         }
 
@@ -1654,7 +1696,8 @@
           school: '',
           fileBase64: null,
           fileName: '',
-          fileMime: ''
+          fileMime: '',
+          uploadedUrl: ''
         });
       }
 
@@ -1678,7 +1721,8 @@
         email: '',
         fileBase64: null,
         fileName: '',
-        fileMime: ''
+        fileMime: '',
+        uploadedUrl: ''
       });
       renderRosterFields();
     }
@@ -1743,7 +1787,7 @@
         card.innerHTML = `
           <div class="roster-card-header">
             <div class="roster-card-title">
-              <span>👤 ${p.role}</span>
+              <span>👤 ${escapeHtml(p.role)}</span>
               ${p.isCaptain ? '<span class="roster-badge">LEAD CONTACT</span>' : ''}
             </div>
             ${canRemove ? `<button type="button" class="remove-roster-btn" onclick="removeRosterSlot(${idx})">Remove</button>` : ''}
@@ -1752,12 +1796,12 @@
           <div class="field-row">
             <div class="field">
               <label>Full Name <span class="req">*</span></label>
-              <input type="text" id="roster_name_${idx}" value="${p.name || ''}" placeholder="Player full name" required oninput="rosterPlayers[${idx}].name = this.value">
+              <input type="text" id="roster_name_${idx}" value="${escapeHtml(p.name)}" placeholder="Player full name" required oninput="rosterPlayers[${idx}].name = this.value">
               <div class="error-text">Please enter player full name</div>
             </div>
             <div class="field">
               <label>${p.isCaptain ? 'Date of Birth' : 'Age or Date of Birth'} <span class="req">*</span></label>
-              <input type="${p.isCaptain ? 'date' : 'text'}" id="roster_dob_${idx}" value="${p.dob || ''}" placeholder="e.g. 16 or 2008-05-14" required oninput="rosterPlayers[${idx}].dob = this.value">
+              <input type="${p.isCaptain ? 'date' : 'text'}" id="roster_dob_${idx}" value="${escapeHtml(p.dob)}" placeholder="e.g. 16 or 2008-05-14" required oninput="rosterPlayers[${idx}].dob = this.value">
               <div class="error-text" id="err_roster_dob_${idx}">Please enter date of birth or age</div>
               ${maxAge ? `<div class="field-hint">Maximum accepted age for ${selectedAge}: ${maxAge} years</div>` : ''}
             </div>
@@ -1767,12 +1811,12 @@
           <div class="field-row">
             <div class="field">
               <label>WhatsApp / Phone Number <span class="req">*</span></label>
-              <input type="tel" id="roster_phone_${idx}" value="${p.phone || ''}" placeholder="03XXXXXXXXX" required oninput="rosterPlayers[${idx}].phone = this.value">
+              <input type="tel" id="roster_phone_${idx}" value="${escapeHtml(p.phone)}" placeholder="03XXXXXXXXX" required oninput="rosterPlayers[${idx}].phone = this.value">
               <div class="error-text">Please enter valid 11-digit mobile number</div>
             </div>
             <div class="field">
               <label>Email Address <span class="req">*</span></label>
-              <input type="email" id="roster_email_${idx}" value="${p.email || ''}" placeholder="yourname@gmail.com" required oninput="rosterPlayers[${idx}].email = this.value">
+              <input type="email" id="roster_email_${idx}" value="${escapeHtml(p.email)}" placeholder="yourname@gmail.com" required oninput="rosterPlayers[${idx}].email = this.value">
               <div class="error-text">Please enter valid email address for receipt</div>
             </div>
           </div>
@@ -1781,7 +1825,7 @@
           ${(!isTeam && p.isCaptain) ? `
           <div class="field">
             <label>School / College / Institution <span class="req">*</span></label>
-            <input type="text" id="solo_school_input" value="${p.school || ''}" placeholder="Enter school / college name" required oninput="rosterPlayers[${idx}].school = this.value">
+            <input type="text" id="solo_school_input" value="${escapeHtml(p.school)}" placeholder="Enter school / college name" required oninput="rosterPlayers[${idx}].school = this.value">
             <div class="error-text">Please enter school / institution</div>
           </div>
           ` : ''}
@@ -1789,7 +1833,7 @@
           <div class="field-row">
             <div class="field">
               <label>CNIC / B-Form Number <span class="req">*</span></label>
-              <input type="text" id="roster_cnic_${idx}" value="${p.cnic || ''}" placeholder="XXXXX-XXXXXXX-X" maxlength="15" required oninput="rosterPlayers[${idx}].cnic = this.value">
+              <input type="text" id="roster_cnic_${idx}" value="${escapeHtml(p.cnic)}" placeholder="XXXXX-XXXXXXX-X" maxlength="15" required oninput="rosterPlayers[${idx}].cnic = this.value">
               <div class="error-text">Please enter 13-digit CNIC or B-Form number</div>
               <div class="field-hint">e.g. 35201-1234567-1</div>
             </div>
@@ -1803,7 +1847,7 @@
                 <input type="file" accept="image/*" onchange="handleRosterFileUpload(this, ${idx})">
                 <div class="icon">🪪</div>
                 <div class="text"><strong>Upload document</strong> or drag photo</div>
-                <div class="upload-status" id="status_roster_${idx}" style="display:${p.fileBase64 ? 'block' : 'none'};">✓ ${p.fileName || 'Photo attached'}</div>
+                <div class="upload-status" id="status_roster_${idx}" style="display:${p.fileBase64 ? 'block' : 'none'};">✓ ${escapeHtml(p.fileName || 'Photo attached')}</div>
                 <img class="upload-preview-img" id="prev_roster_${idx}" style="display:${p.fileBase64 ? 'block' : 'none'};" src="${p.fileBase64 ? ('data:' + (p.fileMime || 'image/jpeg') + ';base64,' + p.fileBase64) : ''}">
               </div>
               <div class="error-text" id="err_roster_file_${idx}" style="display:none;">Photo required for ${selectedAge} age verification</div>
@@ -1815,31 +1859,92 @@
       });
     }
 
-    // ── Handle Roster File Upload ──
-    window.handleRosterFileUpload = function(input, idx) {
-      const file = input.files[0];
-      if (!file) return;
-      if (file.size > 5 * 1024 * 1024) {
-        showToast('File size must be under 5MB', 'error');
-        input.value = '';
-        return;
-      }
-      const reader = new FileReader();
-      reader.onload = (e) => {
-        const base64 = e.target.result.split(',')[1];
-        rosterPlayers[idx].fileBase64 = base64;
-        rosterPlayers[idx].fileName = file.name;
-        rosterPlayers[idx].fileMime = file.type;
+    // ── Image preparation: phone photos are often 4–12 MB; shrink before upload ──
+    function readFileAsDataUrl(file) {
+      return new Promise((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onload = () => resolve(reader.result);
+        reader.onerror = () => reject(reader.error || new Error('Could not read file'));
+        reader.readAsDataURL(file);
+      });
+    }
 
-        document.getElementById(`status_roster_${idx}`).style.display = 'block';
-        document.getElementById(`status_roster_${idx}`).textContent = '✓ ' + file.name;
-        const prev = document.getElementById(`prev_roster_${idx}`);
-        prev.src = e.target.result;
-        prev.style.display = 'block';
-        document.getElementById(`err_roster_file_${idx}`).style.display = 'none';
+    async function prepareImageFile(file) {
+      const MAX_DIM = 1600;
+      const QUALITY = 0.82;
+      const asIs = async () => {
+        const dataUrl = await readFileAsDataUrl(file);
+        return { dataUrl, data: dataUrl.split(',')[1], mime: file.type || 'image/jpeg', name: file.name, size: file.size };
       };
-      reader.readAsDataURL(file);
+      if (!/^image\/(jpeg|jpg|png|webp|heic|heif)$/i.test(file.type || '')) return asIs();
+      try {
+        const bitmap = await createImageBitmap(file);
+        const scale = Math.min(1, MAX_DIM / Math.max(bitmap.width, bitmap.height));
+        if (scale === 1 && file.size < 600 * 1024 && /jpe?g|png|webp/i.test(file.type)) {
+          if (bitmap.close) bitmap.close();
+          return asIs();
+        }
+        const canvas = document.createElement('canvas');
+        canvas.width = Math.round(bitmap.width * scale);
+        canvas.height = Math.round(bitmap.height * scale);
+        const ctx = canvas.getContext('2d');
+        ctx.fillStyle = '#FFFFFF'; // flatten transparent PNGs onto white
+        ctx.fillRect(0, 0, canvas.width, canvas.height);
+        ctx.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
+        if (bitmap.close) bitmap.close();
+        const dataUrl = canvas.toDataURL('image/jpeg', QUALITY);
+        const data = dataUrl.split(',')[1];
+        return { dataUrl, data, mime: 'image/jpeg', name: file.name.replace(/\.[^.]+$/, '') + '.jpg', size: Math.round(data.length * 0.75) };
+      } catch (err) {
+        console.warn('Image compression skipped:', err);
+        return asIs();
+      }
+    }
+
+    async function acceptUpload(input, label) {
+      const file = input.files[0];
+      if (!file) return null;
+      if (!/^image\//i.test(file.type || '')) {
+        showToast(label + ' must be an image (JPG, PNG or WEBP)', 'error');
+        input.value = '';
+        return null;
+      }
+      if (file.size > MAX_RAW_FILE_BYTES) {
+        showToast(label + ' is too large (max 20MB)', 'error');
+        input.value = '';
+        return null;
+      }
+      const prepared = await prepareImageFile(file);
+      if (prepared.size > MAX_UPLOAD_FILE_BYTES) {
+        showToast(label + ' is too large after compression. Please use a smaller photo.', 'error');
+        input.value = '';
+        return null;
+      }
+      return prepared;
+    }
+
+    // ── Handle Roster File Upload ──
+    window.handleRosterFileUpload = async function(input, idx) {
+      const p = rosterPlayers[idx];
+      const prepared = await acceptUpload(input, 'ID photo');
+      if (!prepared || rosterPlayers[idx] !== p) return;
+      p.fileBase64 = prepared.data;
+      p.fileName = prepared.name;
+      p.fileMime = prepared.mime;
+      p.uploadedUrl = '';
+
+      const status = document.getElementById(`status_roster_${idx}`);
+      status.style.display = 'block';
+      status.textContent = '✓ ' + fileLabel(prepared);
+      const prev = document.getElementById(`prev_roster_${idx}`);
+      prev.src = prepared.dataUrl;
+      prev.style.display = 'block';
+      document.getElementById(`err_roster_file_${idx}`).style.display = 'none';
     };
+
+    function fileLabel(prepared) {
+      return prepared.name + ' (' + Math.max(1, Math.round(prepared.size / 1024)) + ' KB)';
+    }
 
     // ── Payment Proof Dropzone ──
     function setupPaymentDropzone() {
@@ -1847,28 +1952,15 @@
       const nameEl = document.getElementById('paymentFileName');
       const preview = document.getElementById('paymentPreview');
 
-      input.addEventListener('change', () => {
-        const file = input.files[0];
-        if (!file) return;
-        if (file.size > 5 * 1024 * 1024) {
-          showToast('Payment receipt must be under 5MB', 'error');
-          input.value = '';
-          return;
-        }
-        const reader = new FileReader();
-        reader.onload = (e) => {
-          preview.src = e.target.result;
-          preview.style.display = 'block';
-          nameEl.textContent = '✓ ' + file.name;
-          nameEl.style.display = 'block';
-          paymentProofBase64 = {
-            data: e.target.result.split(',')[1],
-            name: file.name,
-            mime: file.type
-          };
-          document.getElementById('paymentProofError').style.display = 'none';
-        };
-        reader.readAsDataURL(file);
+      input.addEventListener('change', async () => {
+        const prepared = await acceptUpload(input, 'Payment receipt');
+        if (!prepared) return;
+        preview.src = prepared.dataUrl;
+        preview.style.display = 'block';
+        nameEl.textContent = '✓ ' + fileLabel(prepared);
+        nameEl.style.display = 'block';
+        paymentProofBase64 = { data: prepared.data, name: prepared.name, mime: prepared.mime, uploadedUrl: '' };
+        document.getElementById('paymentProofError').style.display = 'none';
       });
     }
 
@@ -1943,7 +2035,7 @@
 
         const cnicEl = document.getElementById(`roster_cnic_${idx}`);
         const cnicClean = (p.cnic || '').replace(/[^0-9]/g, '');
-        if (cnicClean.length < 13) {
+        if (cnicClean.length !== 13) {
           if (cnicEl) cnicEl.classList.add('error');
           isValid = false;
         } else {
@@ -2000,33 +2092,81 @@
       return isValid;
     }
 
-    // ── Helper to upload file via GAS with sensible names ──
-    async function uploadSingleFile(base64Data, fileName, mimeType, fileType, prefix) {
-      if (!base64Data) return '';
+    // ── Network helpers ──
+    const sleep = (ms) => new Promise(r => setTimeout(r, ms));
+
+    async function postJson(body) {
+      // text/plain avoids a CORS preflight, which Apps Script cannot answer
+      const res = await fetch(API_URL, {
+        method: 'POST',
+        headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+        body: JSON.stringify(body)
+      });
+      if (!res.ok) throw Object.assign(new Error('Server error ' + res.status), { retryable: true });
       try {
-        const res = await fetch(API_URL, {
-          method: 'POST',
-          headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-          body: JSON.stringify({
-            action: 'uploadFile',
-            fileType: fileType,
-            prefix: prefix || '',
-            fileData: base64Data,
-            fileName: fileName || 'upload.jpg',
-            mimeType: mimeType || 'image/jpeg'
-          })
-        });
-        const json = await res.json();
-        return json.fileUrl || '';
-      } catch (err) {
-        console.warn('Upload error:', err);
-        return '';
+        return await res.json();
+      } catch (e) {
+        throw Object.assign(new Error('Unexpected server response'), { retryable: true });
       }
     }
+
+    // Retries network failures with backoff; validation errors from the server are not retried
+    async function withRetry(fn, attempts = 3) {
+      let lastErr;
+      for (let i = 1; i <= attempts; i++) {
+        try {
+          return await fn();
+        } catch (err) {
+          lastErr = err;
+          const retryable = err.retryable !== false;
+          if (!retryable || i === attempts) break;
+          await sleep(1200 * i);
+        }
+      }
+      throw lastErr;
+    }
+
+    async function uploadSingleFile(base64Data, fileName, mimeType, fileType, prefix) {
+      return withRetry(async () => {
+        const json = await postJson({
+          action: 'uploadFile',
+          fileType: fileType,
+          prefix: prefix || '',
+          fileData: base64Data,
+          fileName: fileName || 'upload.jpg',
+          mimeType: mimeType || 'image/jpeg'
+        });
+        if (!json.success || !json.fileUrl) {
+          throw Object.assign(new Error(json.error || 'Upload failed'), { retryable: !json.error });
+        }
+        return json.fileUrl;
+      });
+    }
+
+    // Runs async jobs with limited parallelism
+    async function runPool(jobs, limit) {
+      const results = new Array(jobs.length);
+      let next = 0;
+      async function worker() {
+        while (next < jobs.length) {
+          const i = next++;
+          results[i] = await jobs[i]();
+        }
+      }
+      await Promise.all(Array.from({ length: Math.min(limit, jobs.length) }, worker));
+      return results;
+    }
+
+    function setSubmitProgress(text) {
+      document.getElementById('submitProgress').textContent = text || '';
+    }
+
+    const safeName = (v) => String(v || '').trim().replace(/[^a-zA-Z0-9]+/g, '_').replace(/^_|_$/g, '');
 
     // ── Submit Registration ──
     document.getElementById('sportsFestForm').addEventListener('submit', async (e) => {
       e.preventDefault();
+      if (isSubmitting) return;
 
       if (!validateCompleteForm()) {
         showToast('Please fix all errors marked in red', 'error');
@@ -2036,6 +2176,7 @@
       }
 
       const submitBtn = document.getElementById('submitFormBtn');
+      isSubmitting = true;
       submitBtn.classList.add('loading');
       submitBtn.disabled = true;
 
@@ -2043,123 +2184,126 @@
         const isTeam = selectedGame.isTeamGame;
         const captain = rosterPlayers[0];
         const teamName = isTeam ? document.getElementById('teamNameInput').value.trim() : '';
-        const schoolName = isTeam ? document.getElementById('teamSchoolInput').value.trim() : (captain.school || '');
-        const chaperone = isTeam ? (document.getElementById('chaperoneNameInput').value.trim() + ' (' + document.getElementById('chaperonePhoneInput').value.trim() + ')') : '';
-        const cleanGame = selectedGame.game.replace(/[^a-zA-Z0-9]/g, '_');
-        const cleanTeam = teamName.replace(/[^a-zA-Z0-9]/g, '_');
+        const schoolName = isTeam ? document.getElementById('teamSchoolInput').value.trim() : (captain.school || '').trim();
+        const chapName = isTeam ? document.getElementById('chaperoneNameInput').value.trim() : '';
+        const chapPhone = isTeam ? document.getElementById('chaperonePhoneInput').value.trim() : '';
+        const chaperone = chapName ? (chapPhone ? `${chapName} (${chapPhone})` : chapName) : chapPhone;
+        const cleanGame = safeName(selectedGame.game);
+        const ageTag = safeName(selectedAge);
 
-        // 1. Upload payment proof with sensible filename
-        const paymentPrefix = `PAY_${cleanGame}_${isTeam ? cleanTeam : captain.name.replace(/\s+/g, '_')}`;
-        const paymentProofUrl = await uploadSingleFile(
-          paymentProofBase64.data,
-          paymentProofBase64.name,
-          paymentProofBase64.mime,
-          'payment',
-          paymentPrefix
-        );
-
-        // 2. Upload roster members' CNIC files with sensible filenames
-        const finalizedMembers = [];
-        let captainCnicUrl = '';
-
-        for (let i = 0; i < rosterPlayers.length; i++) {
-          const p = rosterPlayers[i];
-          let cnicUrl = '';
-          if (p.fileBase64) {
-            const roleTag = p.isCaptain ? 'Captain' : `Player${i+1}`;
-            const ageTag = (selectedAge || '').replace(/\s+/g, '');
-            const cnicPrefix = `CNIC_${roleTag}_${ageTag}_${cleanGame}_${p.name.replace(/\s+/g, '_')}_${p.cnic.replace(/[^0-9]/g, '')}`;
-            cnicUrl = await uploadSingleFile(
-              p.fileBase64,
-              p.fileName,
-              p.fileMime,
-              'cnic',
-              cnicPrefix
+        // 1. Upload payment proof + ID photos in parallel (files already uploaded on a previous attempt are reused)
+        const jobs = [];
+        if (!paymentProofBase64.uploadedUrl) {
+          jobs.push(async () => {
+            paymentProofBase64.uploadedUrl = await uploadSingleFile(
+              paymentProofBase64.data, paymentProofBase64.name, paymentProofBase64.mime, 'payment',
+              `PAY_${cleanGame}_${safeName(isTeam ? teamName : captain.name)}`
             );
-          }
-          if (p.isCaptain) captainCnicUrl = cnicUrl;
-
-          finalizedMembers.push({
-            role: p.role,
-            name: p.name,
-            ageOrDob: p.dob,
-            cnic: p.cnic,
-            cnicUrl: cnicUrl
           });
         }
+        rosterPlayers.forEach((p, i) => {
+          if (!p.fileBase64 || p.uploadedUrl) return;
+          jobs.push(async () => {
+            const roleTag = p.isCaptain ? 'Captain' : `Player${i + 1}`;
+            p.uploadedUrl = await uploadSingleFile(
+              p.fileBase64, p.fileName, p.fileMime, 'cnic',
+              `CNIC_${roleTag}_${ageTag}_${cleanGame}_${safeName(p.name)}_${String(p.cnic || '').replace(/[^0-9]/g, '')}`
+            );
+          });
+        });
 
-        // 3. Send payload to Google Apps Script backend
+        let done = 0;
+        const total = jobs.length;
+        if (total) setSubmitProgress(`Uploading files 0/${total}…`);
+        await runPool(jobs.map(job => async () => {
+          await job();
+          done++;
+          setSubmitProgress(`Uploading files ${done}/${total}…`);
+        }), UPLOAD_CONCURRENCY);
+
+        // 2. Register
+        setSubmitProgress('Saving registration…');
+        const finalizedMembers = rosterPlayers.map(p => ({
+          role: p.role,
+          name: p.name.trim(),
+          ageOrDob: String(p.dob || '').trim(),
+          cnic: String(p.cnic || '').trim(),
+          cnicUrl: p.uploadedUrl || ''
+        }));
+
         const payload = {
           action: 'register',
+          submissionId: submissionId,
           category: selectedGame.category,
           format: selectedGame.format,
           isTeamGame: isTeam,
           gender: selectedGender,
           ageCategory: selectedAge,
           game: selectedGame.game,
-          name: captain.name,
-          email: captain.email,
-          phone: captain.phone,
-          dob: captain.dob,
+          name: captain.name.trim(),
+          email: captain.email.trim(),
+          phone: captain.phone.trim(),
+          dob: String(captain.dob || '').trim(),
           school: schoolName,
           teamName: teamName,
-          teamHead: isTeam ? captain.name : '',
+          teamHead: isTeam ? captain.name.trim() : '',
           chaperone: chaperone,
           teamMembers: finalizedMembers,
-          cnicNumber: captain.cnic,
-          cnicImageUrl: captainCnicUrl,
-          paymentProofUrl: paymentProofUrl,
-          earlyFee: selectedGame.earlyFee,
-          regularFee: selectedGame.regularFee
+          cnicNumber: String(captain.cnic || '').trim(),
+          cnicImageUrl: captain.uploadedUrl || '',
+          paymentProofUrl: paymentProofBase64.uploadedUrl
         };
 
-        const res = await fetch(API_URL, {
-          method: 'POST',
-          headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-          body: JSON.stringify(payload)
+        const result = await withRetry(async () => {
+          const json = await postJson(payload);
+          if (!json.success) throw Object.assign(new Error(json.error || 'Registration failed'), { retryable: false });
+          return json;
         });
 
-        const result = await res.json();
-        if (!result.success) throw new Error(result.error || 'Registration failed');
-
-        // Show Success Modal
+        submissionId = newSubmissionId();
         showSuccessModal(payload, result);
         showToast('Registration submitted successfully!', 'success');
 
       } catch (err) {
         console.error('Submission failed:', err);
-        showToast('Error: ' + err.message, 'error');
+        const msg = (err && err.retryable !== false)
+          ? 'Network problem — please check your connection and press Submit again. Nothing will be duplicated.'
+          : (err && err.message) || 'Registration failed';
+        showToast('Error: ' + msg, 'error');
       } finally {
+        isSubmitting = false;
+        setSubmitProgress('');
         submitBtn.classList.remove('loading');
-        submitBtn.disabled = false;
+        submitBtn.disabled = !isRegistrationOpen;
       }
     });
 
     // ── Show Success Modal ──
     function showSuccessModal(data, result) {
+      const e = escapeHtml;
       const tbody = document.getElementById('summaryTableBody');
       const rows = [
-        ['Official Reg ID', `<strong style="color:var(--fire-red);font-size:15px;">${result.regId}</strong>`],
-        ['Event / Game', `<strong>${data.game}</strong>`],
-        ['Format & Category', `${data.format} • ${data.category}`],
-        ['Age Bracket & Gender', `${data.ageCategory} (${data.gender})`],
-        ['Participant / Captain', data.name],
-        ['School / Institution', data.school || '-'],
-        ['Contact Details', `${data.phone} • ${data.email}`]
+        ['Official Reg ID', `<strong style="color:var(--fire-red);font-size:15px;">${e(result.regId)}</strong>`],
+        ['Event / Game', `<strong>${e(data.game)}</strong>`],
+        ['Format & Category', `${e(data.format)} • ${e(data.category)}`],
+        ['Age Bracket & Gender', `${e(data.ageCategory)} (${e(data.gender)})`],
+        ['Participant / Captain', e(data.name)],
+        ['School / Institution', e(data.school || '-')],
+        ['Contact Details', `${e(data.phone)} • ${e(data.email)}`]
       ];
 
       if (data.teamName) {
-        rows.push(['Team Name', `<strong>${data.teamName}</strong>`]);
-        if (data.chaperone) rows.push(['Chaperone', data.chaperone]);
+        rows.push(['Team Name', `<strong>${e(data.teamName)}</strong>`]);
+        if (data.chaperone) rows.push(['Chaperone', e(data.chaperone)]);
       }
 
       if (data.teamMembers && data.teamMembers.length > 1) {
-        const list = data.teamMembers.map((m, i) => `${i+1}. ${m.name} (${m.ageOrDob}) - CNIC: ${m.cnic}`).join('<br>');
+        const list = data.teamMembers.map((m, i) => `${i + 1}. ${e(m.name)} (${e(m.ageOrDob)}) - CNIC: ${e(m.cnic)}`).join('<br>');
         rows.push(['Squad Members', list]);
       }
 
       rows.push(['Fee Paid', `<strong>Rs. ${Number(result.feePaid).toLocaleString()}</strong> ${result.isEarlyBird ? '(Early Bird 🐦)' : '(Regular)'}`]);
-      rows.push(['Email Receipt', result.emailSent ? '✅ Sent to ' + data.email : 'Dispatched']);
+      rows.push(['Email Receipt', result.emailSent ? '✅ Sent to ' + e(data.email) : '⚠️ Could not be sent — please screenshot this page']);
       rows.push(['Status', '<span style="color:var(--burnt-orange);font-weight:600;">Pending Payment Verification</span>']);
 
       tbody.innerHTML = rows.map(r => `<tr><td>${r[0]}</td><td>${r[1]}</td></tr>`).join('');

@@ -21,3 +21,6 @@ screenshots/
 # Never commit secrets
 .env
 .env.*
+
+# Local preview config
+.claude/

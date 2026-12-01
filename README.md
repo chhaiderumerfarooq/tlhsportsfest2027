@@ -54,11 +54,11 @@ To eliminate decision fatigue across 35 games, the registration form employs a *
    - **U15**: Maximum accepted age 15 years.
    - **U17**: Maximum accepted age 17 years (includes all games with both U15 & U19).
    - **U19**: Maximum accepted age 19 years.
-   - **Open Category**: Maximum accepted age 19 years (includes Carrom, Ludo, Chess).
+   - **Open Category**: Maximum accepted age 19 years (Carrom, Ludo, Chess and all E-Games).
 3. **Step 3: Format Selection** (`Individual`, `Team`, or `Doubles`). Displays active counts of available events.
 4. **Step 4: Categorized Game Selection**: Games and workshops render under clear category headers:
    - 🏃 Ground Games (Cricket, Futsal, Basketball, Paddle Tennis, Dodgeball, Frisbee, Squid Game)
-   - 🏓 Indoor Games (Badminton, Table Tennis, Carrom, Ludo, Chess, Foosball, Arm Wrestling, Snooker Junior, Mafia)
+   - 🏓 Indoor Games (Badminton, Table Tennis, Carrom, Ludo, Chess, Foosball, Arm Wrestling, Snooker Junior)
    - 🎮 E-Games (PUBG Mobile, Tekken 8, FIFA 2027, Call of Duty PVP, Free Fire, Fortnite, Minecraft PVP)
    - 🎨 Workshops (Mud Pottery, Tote Bag Painting, Canvas Painting, Beaded Craft, Bedazzling, Trinket Tray, 3D Floral Bloom, Mirror Painting, Feel the Beat)
 5. **Dynamic Roster Population**:
@@ -85,199 +85,100 @@ To eliminate decision fatigue across 35 games, the registration form employs a *
 
 ---
 
-## 🗄️ Google Drive Organization & Sensible File Naming
+## 🗄️ Google Drive Organization & File Naming
 
-Uploaded documents and payment slips are sent directly to Google Drive via base64 API payloads and stored in a clear folder hierarchy:
+The browser compresses photos (max 1600px JPEG) and uploads them to Drive in parallel (3 at a time, with automatic retries) before it sends the registration:
 
 ```
-TLH Sports Fest 2027 — Uploads/
+TLH Sports Fest 2027 — Uploads/          (private: owner + people it is shared with)
 ├── CNIC & B-Form Photos/
-│   ├── CNIC_Captain_U19_Cricket_Ahmed_Khan_3520112345671_20261124_052900.jpg
-│   ├── CNIC_Player2_U19_Cricket_Bilal_Ali_3520198765431_20261124_052901.jpg
-│   └── ...
+│   └── CNIC_Captain_U19_Cricket_Ahmed_Khan_3520112345671_20261124_052900_a1b2.jpg
 └── Payment Receipts/
-    ├── PAY_Cricket_Warriors_20261124_052900.jpg
-    ├── PAY_Mud_Pottery_Sara_Ahmed_20261124_053500.jpg
-    └── ...
+    └── PAY_Cricket_Warriors_20261124_052900_c3d4.jpg
 ```
 
-### Sensible File Naming Convention
-1. **CNIC / B-Form Uploads**:
-   `CNIC_[Role]_[Age]_[Game]_[PlayerName]_[CNICNumber]_[YYYYMMDD_HHMMSS].[ext]`
-   - Example: `CNIC_Captain_U19_Cricket_Ahmed_Khan_3520112345671_20261124_052900.jpg`
-2. **Payment Receipts**:
-   `PAY_[Game]_[TeamOrParticipantName]_[YYYYMMDD_HHMMSS].[ext]`
-   - Example (Team): `PAY_Cricket_Warriors_20261124_052900.jpg`
-   - Example (Solo): `PAY_Chess_Zaid_Malik_20261124_053100.jpg`
+- `CNIC_[Role]_[Age]_[Game]_[PlayerName]_[CNIC]_[YYYYMMDD_HHMMSS]_[rand].[ext]`
+- `PAY_[Game]_[TeamOrParticipant]_[YYYYMMDD_HHMMSS]_[rand].[ext]`
 
-All files are created with public view permissions so administrative staff can click and verify proofs directly from the Google Sheet without requesting Google account permissions.
+**Folders are private.** Each file is still shared as "anyone with the link can view", so the links in the Sheet open without a Google sign-in. Folder IDs are never sent to the browser. Only image files and PDFs are accepted, up to 8 MB each, and only while registration is open.
 
 ---
 
-## 📊 Google Sheets Database Architecture
+## 📊 Google Sheets Workbook
 
-The backend workbook uses **four purpose-built tabs**:
+| Tab | Purpose |
+| :--- | :--- |
+| `Individual_Registrations` | One row per solo entry: Timestamp, Reg ID (`TLH-IND-yyyyMMdd-NNNN`), game, participant, CNIC, photo & payment links, fees, Verification Status, Email Sent |
+| `Team_Registrations` | One row per Team/Doubles entry: Reg ID (`TLH-TEAM-yyyyMMdd-NNNN`), team, school, chaperone, captain, squad count, full roster summary with each player's ID link, fees, status |
+| `Games` | **Source of truth for games and fees.** Columns: `Sr, Game, Format, Category, AgeCategory, EarlyFee, RegularFee, Players, Rules, Type, Gender, MinPlayers, MaxPlayers, Active` |
+| `Config` | Live settings (see below) |
 
-### 1. `Individual_Registrations`
-Stores all single-player registrations (Individual sports, E-games, Workshops).
-| Col | Field | Description |
-| :---: | :--- | :--- |
-| 1 | `Registration ID` | Unique ID format: `TLH27-IND-XXXXXX` |
-| 2 | `Timestamp` | Submission date and time |
-| 3 | `Category` | Ground Games, Indoor, E-Games, or Workshops |
-| 4 | `Event` | Game name |
-| 5 | `Gender` | Boys / Girls |
-| 6 | `Age Group` | U15, U17, U19 |
-| 7 | `Participant Name` | Full name |
-| 8 | `CNIC / B-Form` | CNIC format: `XXXXX-XXXXXXX-X` |
-| 9 | `Phone` | Contact number |
-| 10 | `Email` | Email address (receives confirmation) |
-| 11 | `Date of Birth` | DOB (YYYY-MM-DD) |
-| 12 | `School / College` | Institution name |
-| 13 | `CNIC Photo URL` | Google Drive view URL (for U17/U19) |
-| 14 | `Payment Receipt URL` | Google Drive view URL |
-| 15 | `Fee Type` | Early Bird or Regular |
-| 16 | `Fee Amount (PKR)` | Exact amount paid |
-| 17 | `Payment Status` | Default: `Pending Verification` |
-| 18 | `Verification Status` | Default: `Pending` |
-| 19 | `Confirmation Email Sent`| `Yes` / `Failed` |
-| 20 | `Admin Notes` | Free-form review field |
+### Managing games
+- Edit fees, age groups or team sizes directly in `Games`. Changes go live within **60 seconds**, because config is cached for that long.
+- **Hide a game:** set `Active` to `FALSE`. A row named `Hidden` is also treated as hidden.
+- The fee is always taken from this tab on the server. The browser cannot change the amount charged.
 
-### 2. `Team_Registrations`
-Stores all Team and Doubles registrations.
-| Col | Field | Description |
-| :---: | :--- | :--- |
-| 1 | `Registration ID` | Unique ID format: `TLH27-TEAM-XXXXXX` |
-| 2 | `Timestamp` | Submission date and time |
-| 3 | `Category` | Category |
-| 4 | `Event` | Game name |
-| 5 | `Gender` | Boys / Girls |
-| 6 | `Age Group` | U15, U17, U19 |
-| 7 | `Team Name` | Team or Doubles pair name |
-| 8 | `School / Institution` | School representing |
-| 9 | `Chaperone / Coach` | Chaperone Name + Phone |
-| 10 | `Captain Name` | Captain full name |
-| 11 | `Captain CNIC` | Captain CNIC / B-Form |
-| 12 | `Captain Phone` | Captain phone |
-| 13 | `Captain Email` | Captain email |
-| 14 | `Captain DOB` | Captain date of birth |
-| 15 | `Captain CNIC URL` | Google Drive file URL |
-| 16 | `Total Team Members` | Number of registered players |
-| 17 | `Roster Details (JSON)` | Full array of players (name, role, cnic, dob, cnicUrl) |
-| 18 | `Payment Receipt URL` | Google Drive file URL |
-| 19 | `Fee Type` | Early Bird or Regular |
-| 20 | `Total Fee Amount (PKR)`| Total team fee |
-| 21 | `Payment Status` | `Pending Verification` |
-| 22 | `Verification Status` | `Pending` |
-| 23 | `Confirmation Email Sent`| `Yes` / `Failed` |
-| 24 | `Admin Notes` | Free-form review field |
-| 25 | `Last Updated` | Last modification timestamp |
+### `Config` keys
+`RegistrationOpen`, `RegistrationDeadline`, `EarlyBirdOpen`, `EarlyBirdDeadline`, `BankTitle`, `BankName`, `BankAccount`, `EventName`, `EventTagline`, `UploadFolderId`
 
-### 3. `Games`
-Lists all 35 official games with fields:
-`Sr`, `Category`, `Event`, `Format`, `Gender`, `Age groups`, `Early Bird Fee`, `Normal Fee`, `Players / Team Size`, `Rules Summary`, `Min Players`, `Max Players`.
-
-### 4. `Config`
-Controls live system state without modifying code:
-- `RegistrationOpen`: `true` or `false`
-- `RegistrationDeadline`: Timestamp or date string (e.g. `2026-11-22T19:00:00.000Z`)
-- `EarlyBirdOpen`: `true` or `false`
-- `EarlyBirdDeadline`: Timestamp or date string (e.g. `2026-11-14T19:00:00.000Z`)
-- `BankTitle`: Account title
-- `BankName`: Bank name
-- `BankAccount`: IBAN
-- `UploadFolderId`: Auto-populated Drive folder ID
+- Registration closes when `RegistrationOpen` is `FALSE` **or** the deadline has passed. The form is then hidden, and the server rejects both uploads and submissions.
+- Early-bird pricing ends when `EarlyBirdOpen` is `FALSE` **or** its deadline has passed.
+- The countdowns use the server's clock, so a wrong phone clock can't show the wrong state.
 
 ---
 
-## ⚙️ Admin Controls & Dynamic Deadline Behavior
-
-The system dynamically synchronizes backend configuration with the frontend UI:
-
-### When Registrations Are Closed:
-1. Setting `RegistrationOpen` to `FALSE` (or if current time surpasses `RegistrationDeadline`):
-   - The backend `doGet` returns `"isRegistrationOpen": false`.
-   - The frontend displays a prominent **Red Alert Banner**:
-     > **REGISTRATIONS ARE CURRENTLY CLOSED**
-     > The registration deadline for TLH Sports Fest 2027 has passed or entries have been paused by the tournament administration.
-   - The entire form input area is automatically hidden and disabled.
-   - The countdown card displays `00:00:00:00 EXPIRED / CLOSED`.
-   - Backend `doPost` rejects any direct payload with HTTP 403 / `{ success: false, message: "Registrations are currently closed." }`.
-
-### When Early Bird Has Expired:
-1. Setting `EarlyBirdOpen` to `FALSE` (or if current time surpasses `EarlyBirdDeadline`):
-   - The backend `doGet` returns `"isEarlyBirdOpen": false`.
-   - All game cards immediately stop showing strike-through discounts and display standard regular pricing.
-   - The Early Bird countdown card shows `00:00:00:00 CLOSED / EXPIRED`.
-   - The summary fee calculator and backend fee evaluation record the regular fee.
+## ✅ Server-side validation (cannot be bypassed from the browser)
+- The game must exist, be active, and fit the selected gender, age group and format.
+- The squad size must be between `MinPlayers` and `MaxPlayers`. Team name and school are required.
+- Every player needs a name, a **13-digit** CNIC/B-Form and a valid DOB/age within the bracket (U15 ≤ 15, U17 ≤ 17, U19/Open ≤ 19).
+- An ID photo is required for every player in U17, U19 and Open. A payment proof is always required, and links must point to Google Drive.
+- **Duplicate protection:** each form submission carries a `submissionId`. Pressing Submit again after a network drop returns the original Reg ID instead of creating a second row.
+- Registration IDs are allocated under a script lock with a stored counter, so they never collide and are never reused, even if rows are deleted.
+- Text from users is escaped in emails, and values starting with `= + - @` are neutralised before they are written to the Sheet (formula-injection protection).
 
 ---
 
-## 🛠️ Developer Guide & Maintenance
+## 🛠️ Developer Guide
 
-### 1. Project Directory Structure
+### Project structure
 ```
-tlh sports fest 2027/
-├── index.html           # Production frontend served by GitHub Pages
-├── Logo.png             # Official tournament logo
-├── frontend/            # Frontend working copy & local preview root
-│   ├── index.html
-│   └── Logo.png
-├── backend/             # Google Apps Script source
-│   ├── Code.js          # Consolidated Apps Script API & Drive logic
-│   ├── appsscript.json  # Apps Script manifest
-│   └── .clasp.json      # Clasp configuration linking to Script ID
-├── README.md            # Comprehensive system documentation
-└── .nojekyll            # Ensures GitHub Pages serves raw assets
+index.html            # The entire frontend (HTML + CSS + JS), served by GitHub Pages
+assets/img/           # Logo (webp + png), favicons, social preview image
+site.webmanifest
+backend/
+  Code.js             # Entire Apps Script backend
+  appsscript.json     # Manifest (V8, Asia/Karachi, web app: anyone, execute as owner)
+  .clasp.json         # Local only (git-ignored): live script ID 12x8FS60…
+data/, reference/     # Original games sheet export and brand artwork
 ```
 
-### 2. Running Frontend Locally
-To test the registration form on your local machine:
+### Run locally
 ```bash
-# Using Node.js http-server on port 5500
-npx -y http-server -p 5500 --cors
+python3 -m http.server 5500
 ```
-Visit `http://localhost:5500` in your browser.
+Open `http://localhost:5500`. The page talks to the live backend, so a real submission creates a real row.
 
-### 3. Deploying Backend with Google Clasp
-When making edits to `backend/Code.js`:
-
+### Deploy the backend (keep the same URL)
 ```bash
 cd backend
-
-# Verify Clasp status
-npx @google/clasp status
-
-# Push changes to Google Apps Script
-npx @google/clasp push
-
-# Deploy a new immutable version
-npx @google/clasp deploy --description "Update registration logic"
+clasp push --force
+clasp deploy -i AKfycbzNt73Jkh8oDNGHJw4QVbDCz188VZW8rbAzGu7gvVUDFqOclwoq1cQB7QG2RfHVWGaq -d "describe change"
 ```
+Always pass `-i <deploymentId>`. Running `clasp deploy` without it creates a **new URL**, and the site would keep calling the old one.
 
-> **Important Note for Apps Script**:
-> Ensure duplicate legacy `.gs` files are not present in the project to avoid function name collisions (`doGet`, `doPost`). All backend logic is unified in `backend/Code.js`.
-
-### 4. Deploying Frontend to GitHub Pages
-Root `index.html` is configured as the GitHub Pages entry point on branch `main`.
+### Deploy the frontend
 ```bash
-# Copy tested frontend to root
-cp frontend/index.html index.html
-
-# Stage, commit, and push
-git add index.html frontend/index.html README.md backend/Code.js
-git commit -m "Update registration system and documentation"
-git push origin main
+git add -A && git commit -m "…" && git push origin main
 ```
-GitHub Pages deploys updates automatically within 60 seconds.
+GitHub Pages updates within about a minute.
 
----
+### Admin utilities
+Run these from the Apps Script editor (no key needed):
+- `adminSetup()`: creates any missing tabs and Config keys. It never deletes data.
+- `adminSyncGames()`: **overwrites** the `Games` tab with the list in `getMasterGamesData()`.
+- `adminFixFolders()`: re-finds the upload folders and makes them private.
 
-## 🔒 Security & Robustness Measures
-- **Formula Injection Prevention**: Names, emails, and notes starting with `=`, `+`, `-`, or `@` are sanitized before writing to Google Sheets.
-- **Payload Limits**: Image uploads are base64-encoded on client devices and transferred directly to Drive via chunked Apps Script blobs, preventing Google Sheets cell overflow limits.
-- **CORS Handling**: `doGet` and `doPost` return responses using `ContentService.MimeType.JSON` with cross-origin safe headers.
-- **Timer Cleanup**: Countdown timers clear active intervals before instantiating new cycles, preventing browser memory leaks and UI flicker.
+To run them over HTTP (`?action=setup|syncGames|fixFolders&key=…`), first add a Script Property `ADMIN_KEY` with a long random value. Without it, these HTTP actions are disabled.
 
 ---
 

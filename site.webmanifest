@@ -1,12 +1,12 @@
 {
-  "name": "TLH Sports Fest 3.0",
-  "short_name": "TLH SF 3.0",
-  "description": "Register for TLH Sports Fest 3.0, Sat 30 and Sun 31 January 2027 at TLH Canal Campus.",
+  "name": "TLH Sports Fest 2027",
+  "short_name": "TLH Fest 2027",
+  "description": "Register for TLH Sports Fest 2027 — Sat 30 & Sun 31 January 2027 at TLH Canal Campus.",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",
-  "background_color": "#FFF8F0",
-  "theme_color": "#A00509",
+  "background_color": "#140A06",
+  "theme_color": "#A30B0B",
   "icons": [
     {
       "src": "assets/img/icon-192.png",
