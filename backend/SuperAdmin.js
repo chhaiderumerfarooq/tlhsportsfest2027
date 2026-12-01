@@ -88,6 +88,10 @@ function getSettings_() {
     else if (t === 'date') { const d = parseDateValue(v); config[k] = d ? d.toISOString() : ''; }
     else config[k] = String(v === undefined || v === null ? '' : v);
   }
+  // A missing open/closed row means "on" — the same default the public form uses
+  Object.keys(CONFIG_KEYS).forEach(k => {
+    if (CONFIG_KEYS[k].type === 'bool' && config[k] === '') config[k] = true;
+  });
   const g = readGamesSheet_();
   return { success: true, config: config, games: g.games, gamesVersion: g.version };
 }
@@ -173,7 +177,6 @@ function validateGame_(g, i) {
   const label = `Game #${i + 1}${g.name ? ' (' + g.name + ')' : ''}`;
   const name = str_(g.name, 80);
   if (!name) return { error: `${label}: name is required.` };
-  if (/^hidden$/i.test(name)) return { error: `${label}: "Hidden" is reserved — untick Active instead.` };
   const category = str_(g.category, 60);
   if (!category) return { error: `${label}: category is required.` };
   const format = GAME_FORMATS.filter(f => f.toLowerCase() === String(g.format || '').toLowerCase())[0];
@@ -195,7 +198,8 @@ function validateGame_(g, i) {
       earlyFee: Math.round(early), regularFee: Math.round(regular),
       players: str_(g.players, 80) || (max === 1 ? '1 player' : (min === max ? `${min} players` : `${min}-${max} players`)),
       rules: str_(g.rules, 600), minPlayers: min, maxPlayers: max,
-      active: g.active === undefined ? true : parseBoolValue(g.active, true)
+      // A game literally named "Hidden" is always hidden (that is how it was hidden before the Active column existed)
+      active: /^hidden$/i.test(name) ? false : (g.active === undefined ? true : parseBoolValue(g.active, true))
     }
   };
 }
