@@ -24,3 +24,6 @@ screenshots/
 
 # Local preview config
 .claude/
+
+# Management dashboard lives in its own repo (tlhsportsfest2027_Management)
+management/

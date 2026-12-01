@@ -125,6 +125,7 @@ function doPost(e) {
     const action = payload.action || 'register';
     if (action === 'register') return jsonResponse(handleRegistration(payload));
     if (action === 'uploadFile') return jsonResponse(handleFileUpload(payload));
+    if (String(action).indexOf('admin') === 0) return jsonResponse(handleAdmin_(action, payload));
     return jsonResponse({ success: false, error: 'Unknown action' });
   } catch (err) {
     Logger.log('doPost error: ' + err.stack);
@@ -231,6 +232,13 @@ function digits_(v) {
 function cell_(v) {
   if (typeof v !== 'string') return v;
   return /^[=+\-@\t\r]/.test(v) ? "'" + v : v;
+}
+
+// Keep phone numbers, CNICs and dates exactly as typed (Sheets would strip leading
+// zeros from 0300... and turn 2010-01-01 into a date serial)
+function text_(v) {
+  const s = String(v === undefined || v === null ? '' : v);
+  return /^[0-9][0-9\s\/.-]*$/.test(s) ? "'" + s : s;
 }
 
 function esc_(v) {
@@ -548,8 +556,8 @@ function handleRegistration(payload) {
       const row = [
         now, regId, data.game, data.format, data.category, gender, ageCategory,
         data.teamName, data.school, data.chaperone,
-        data.name, data.dob, data.phone, data.email,
-        captain.cnic, captain.cnicUrl,
+        data.name, text_(data.dob), text_(data.phone), data.email,
+        text_(captain.cnic), captain.cnicUrl,
         members.length, membersSummary,
         paymentProofUrl, game.earlyFee, game.regularFee, feePaid, tier,
         'Pending Payment Verification', 'No'
@@ -561,8 +569,8 @@ function handleRegistration(payload) {
       regId = 'TLH-IND-' + Utilities.formatDate(now, TZ, 'yyyyMMdd') + '-' + nextSeq_('SEQ_IND', sheet);
       const row = [
         now, regId, data.game, data.category, data.format, gender, ageCategory,
-        data.name, data.dob, data.phone, data.email, data.school,
-        captain.cnic, captain.cnicUrl, paymentProofUrl,
+        data.name, text_(data.dob), text_(data.phone), data.email, data.school,
+        text_(captain.cnic), captain.cnicUrl, paymentProofUrl,
         game.earlyFee, game.regularFee, feePaid, tier,
         'Pending Payment Verification', 'No'
       ].map(cell_);

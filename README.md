@@ -146,7 +146,8 @@ index.html            # The entire frontend (HTML + CSS + JS), served by GitHub 
 assets/img/           # Logo (webp + png), favicons, social preview image
 site.webmanifest
 backend/
-  Code.js             # Entire Apps Script backend
+  Code.js             # Public API: config, uploads, registration
+  Admin.js            # Management API: users, sessions, review updates, logs
   appsscript.json     # Manifest (V8, Asia/Karachi, web app: anyone, execute as owner)
   .clasp.json         # Local only (git-ignored): live script ID 12x8FS60…
 data/, reference/     # Original games sheet export and brand artwork
@@ -171,6 +172,12 @@ Always pass `-i <deploymentId>`. Running `clasp deploy` without it creates a **n
 git add -A && git commit -m "…" && git push origin main
 ```
 GitHub Pages updates within about a minute.
+
+### Management dashboard
+Registrations are reviewed at **https://chhaiderumerfarooq.github.io/tlhsportsfest2027_Management/**. The code is in the separate repo `tlhsportsfest2027_Management`, and the API is in `backend/Admin.js`.
+- **Users** tab: Username | Password | Name | Role (Admin / Verifier / Viewer) | Active | Last Login. A password you type is replaced with a salted hash right away.
+- **Logs** tab: every dashboard login and change (time, user, Reg ID, field, old → new).
+- Review columns appended to both registration tabs: `Payment Check`, `ID Check`, `Reviewed By`, `Reviewed At`, `Admin Notes`. `Verification Status` is kept in sync.
 
 ### Admin utilities
 Run these from the Apps Script editor (no key needed):
