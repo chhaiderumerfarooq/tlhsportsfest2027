@@ -1538,7 +1538,11 @@
         return;
       }
 
-      const categoriesOrder = ['Ground Games', 'Indoor Games', 'E-Games', 'Workshops'];
+      // Known categories first, then any new ones the organisers add in the Games sheet
+      const knownOrder = ['Ground Games', 'Indoor Games', 'E-Games', 'Workshops'];
+      const categoriesOrder = knownOrder.concat(
+        [...new Set(eligible.map(g => g.category).filter(c => c && !knownOrder.includes(c)))]
+      );
 
       categoriesOrder.forEach(categoryName => {
         const catGames = eligible.filter(g => g.category === categoryName);
@@ -1557,7 +1561,7 @@
         groupDiv.innerHTML = `
           <div class="category-group-title">
             <span>${categoryIcons[categoryName] || '🏆'}</span>
-            <span>${categoryName}</span>
+            <span>${escapeHtml(categoryName)}</span>
             <span style="font-size:12px;color:#847065;font-weight:400;margin-left:4px;">(${catGames.length})</span>
           </div>
           <div class="games-row-grid"></div>

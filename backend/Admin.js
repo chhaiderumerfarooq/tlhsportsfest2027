@@ -28,7 +28,7 @@ const SESSION_SECONDS = 21600;        // 6 hours (CacheService maximum)
 const MAX_LOGIN_FAILURES = 5;
 const LOCKOUT_SECONDS = 900;
 const CHECK_VALUES = ['', 'Verified', 'Rejected'];
-const ROLES = ['Admin', 'Verifier', 'Viewer'];
+const ROLES = ['Super Admin', 'Admin', 'Verifier', 'Viewer'];
 
 function handleAdmin_(action, payload) {
   if (action === 'adminLogin') return adminLogin_(payload);
@@ -49,8 +49,12 @@ function handleAdmin_(action, payload) {
     return adminUpdate_(session, payload);
   }
   if (action === 'adminLogs') {
-    if (session.role !== 'Admin') return { success: false, error: 'Only Admin accounts can view logs.' };
+    if (session.role !== 'Admin' && session.role !== 'Super Admin') return { success: false, error: 'Only Admin accounts can view logs.' };
     return { success: true, logs: readLogs_(Number(payload.limit) || 300) };
+  }
+  if (SUPER_ACTIONS.indexOf(action) !== -1) {
+    if (session.role !== 'Super Admin') return { success: false, error: 'Only the Super Admin can do this.' };
+    return handleSuperAdmin_(action, session, payload);
   }
   return { success: false, error: 'Unknown action' };
 }
@@ -83,7 +87,7 @@ function verifyPassword_(plain, stored) {
 }
 
 function normRole_(r) {
-  const s = String(r || '').trim().toLowerCase();
+  const s = String(r || '').trim().toLowerCase().replace(/[\s_-]+/g, ' ').replace(/^superadmin$/, 'super admin');
   const found = ROLES.filter(x => x.toLowerCase() === s)[0];
   return found || 'Verifier';
 }
@@ -251,67 +255,77 @@ function parseRoster_(text) {
   }).filter(Boolean);
 }
 
+// Converts one sheet row into the registration object the dashboard uses
+function rowToReg_(row, idx, isTeam) {
+  const g = (h) => (h in idx ? row[idx[h]] : '');
+  const ts = g('Timestamp');
+  const regId = String(g('Reg ID') || '').trim();
+  const reg = {
+    regId: regId,
+    type: isTeam ? 'Team' : 'Individual',
+    timestamp: ts instanceof Date ? ts.toISOString() : String(ts || ''),
+    game: String(g('Event / Game')),
+    category: String(g('Category')),
+    format: String(g('Format')),
+    gender: String(g('Gender')),
+    ageCategory: String(g('Age Category')),
+    school: String(g('School / Institution')),
+    paymentUrl: String(g('Payment Proof URL')),
+    earlyFee: Number(g('Early Fee')) || 0,
+    regularFee: Number(g('Regular Fee')) || 0,
+    feePaid: Number(g('Fee Paid')) || 0,
+    tier: String(g('Pricing Tier')),
+    verificationStatus: String(g('Verification Status')),
+    emailSent: String(g('Email Sent')),
+    paymentCheck: String(g('Payment Check') || ''),
+    idCheck: String(g('ID Check') || ''),
+    reviewedBy: String(g('Reviewed By') || ''),
+    reviewedAt: (function (v) { return v instanceof Date ? v.toISOString() : String(v || ''); })(g('Reviewed At')),
+    notes: String(g('Admin Notes') || '')
+  };
+  if (isTeam) {
+    reg.teamName = String(g('Team Name'));
+    reg.chaperone = String(g('Chaperone / Coach'));
+    reg.name = String(g('Captain Name'));
+    reg.dob = fmtDate_(g('Captain DOB / Age'));
+    reg.phone = fmtPhone_(g('Captain Phone'));
+    reg.email = String(g('Captain Email'));
+    reg.cnic = fmtCnic_(g('Captain CNIC'));
+    reg.cnicUrl = String(g('Captain CNIC Photo URL'));
+    reg.squadCount = Number(g('Total Squad Count')) || 0;
+    reg.members = parseRoster_(g('Complete Squad Roster Summary'));
+    if (!reg.members.length) {
+      reg.members = [{ role: 'Captain', name: reg.name, dob: reg.dob, cnic: reg.cnic, cnicUrl: reg.cnicUrl }];
+    }
+  } else {
+    reg.teamName = '';
+    reg.chaperone = '';
+    reg.name = String(g('Participant Name'));
+    reg.dob = fmtDate_(g('Date of Birth'));
+    reg.phone = fmtPhone_(g('Phone / WhatsApp'));
+    reg.email = String(g('Email Address'));
+    reg.cnic = fmtCnic_(g('CNIC / B-Form Number'));
+    reg.cnicUrl = String(g('CNIC Photo URL'));
+    reg.squadCount = 1;
+    reg.members = [{ role: 'Participant', name: reg.name, dob: reg.dob, cnic: reg.cnic, cnicUrl: reg.cnicUrl }];
+  }
+  return reg;
+}
+
+function regSheetFor_(isTeam) {
+  return isTeam
+    ? getOrCreateSheet(SHEET_TEAM_REG, TEAM_HEADERS, '#E8550C')
+    : getOrCreateSheet(SHEET_INDIVIDUAL_REG, IND_HEADERS, '#A30B0B');
+}
+
 function readSheetRegistrations_(sheetName, headers, color, isTeam) {
   const sheet = getOrCreateSheet(sheetName, headers, color);
   const idx = ensureReviewColumns_(sheet);
   const data = sheet.getDataRange().getValues();
   const out = [];
-  const g = (row, h) => (h in idx ? row[idx[h]] : '');
   for (let i = 1; i < data.length; i++) {
-    const row = data[i];
-    const regId = String(g(row, 'Reg ID') || '').trim();
-    if (!regId) continue;
-    const ts = g(row, 'Timestamp');
-    const reg = {
-      regId: regId,
-      type: isTeam ? 'Team' : 'Individual',
-      timestamp: ts instanceof Date ? ts.toISOString() : String(ts || ''),
-      game: String(g(row, 'Event / Game')),
-      category: String(g(row, 'Category')),
-      format: String(g(row, 'Format')),
-      gender: String(g(row, 'Gender')),
-      ageCategory: String(g(row, 'Age Category')),
-      school: String(g(row, 'School / Institution')),
-      paymentUrl: String(g(row, 'Payment Proof URL')),
-      earlyFee: Number(g(row, 'Early Fee')) || 0,
-      regularFee: Number(g(row, 'Regular Fee')) || 0,
-      feePaid: Number(g(row, 'Fee Paid')) || 0,
-      tier: String(g(row, 'Pricing Tier')),
-      verificationStatus: String(g(row, 'Verification Status')),
-      emailSent: String(g(row, 'Email Sent')),
-      paymentCheck: String(g(row, 'Payment Check') || ''),
-      idCheck: String(g(row, 'ID Check') || ''),
-      reviewedBy: String(g(row, 'Reviewed By') || ''),
-      reviewedAt: (function (v) { return v instanceof Date ? v.toISOString() : String(v || ''); })(g(row, 'Reviewed At')),
-      notes: String(g(row, 'Admin Notes') || '')
-    };
-    if (isTeam) {
-      reg.teamName = String(g(row, 'Team Name'));
-      reg.chaperone = String(g(row, 'Chaperone / Coach'));
-      reg.name = String(g(row, 'Captain Name'));
-      reg.dob = fmtDate_(g(row, 'Captain DOB / Age'));
-      reg.phone = fmtPhone_(g(row, 'Captain Phone'));
-      reg.email = String(g(row, 'Captain Email'));
-      reg.cnic = fmtCnic_(g(row, 'Captain CNIC'));
-      reg.cnicUrl = String(g(row, 'Captain CNIC Photo URL'));
-      reg.squadCount = Number(g(row, 'Total Squad Count')) || 0;
-      reg.members = parseRoster_(g(row, 'Complete Squad Roster Summary'));
-      if (!reg.members.length) {
-        reg.members = [{ role: 'Captain', name: reg.name, dob: reg.dob, cnic: reg.cnic, cnicUrl: reg.cnicUrl }];
-      }
-    } else {
-      reg.teamName = '';
-      reg.chaperone = '';
-      reg.name = String(g(row, 'Participant Name'));
-      reg.dob = fmtDate_(g(row, 'Date of Birth'));
-      reg.phone = fmtPhone_(g(row, 'Phone / WhatsApp'));
-      reg.email = String(g(row, 'Email Address'));
-      reg.cnic = fmtCnic_(g(row, 'CNIC / B-Form Number'));
-      reg.cnicUrl = String(g(row, 'CNIC Photo URL'));
-      reg.squadCount = 1;
-      reg.members = [{ role: 'Participant', name: reg.name, dob: reg.dob, cnic: reg.cnic, cnicUrl: reg.cnicUrl }];
-    }
-    out.push(reg);
+    if (!String(data[i][idx['Reg ID']] || '').trim()) continue;
+    out.push(rowToReg_(data[i], idx, isTeam));
   }
   return out;
 }

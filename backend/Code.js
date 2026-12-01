@@ -548,11 +548,7 @@ function handleRegistration(payload) {
     if (isTeam) {
       sheet = getOrCreateSheet(SHEET_TEAM_REG, TEAM_HEADERS, '#E8550C');
       regId = 'TLH-TEAM-' + Utilities.formatDate(now, TZ, 'yyyyMMdd') + '-' + nextSeq_('SEQ_TEAM', sheet);
-      const membersSummary = members.map((m, idx) => {
-        let line = `${idx + 1}. [${m.role}] ${m.name} (DOB/Age: ${m.ageOrDob || 'N/A'}, CNIC: ${m.cnic || 'N/A'}`;
-        if (m.cnicUrl) line += `, CNIC Doc: ${m.cnicUrl}`;
-        return line + ')';
-      }).join('\n');
+      const membersSummary = rosterText_(members);
       const row = [
         now, regId, data.game, data.format, data.category, gender, ageCategory,
         data.teamName, data.school, data.chaperone,
@@ -603,6 +599,15 @@ function handleRegistration(payload) {
     Logger.log('Confirmation email error: ' + e.message);
   }
   return result;
+}
+
+// Roster text stored in the team sheet (parsed back by parseRoster_ in Admin.js)
+function rosterText_(members) {
+  return members.map((m, idx) => {
+    let line = `${idx + 1}. [${m.role || 'Player'}] ${m.name} (DOB/Age: ${m.ageOrDob || 'N/A'}, CNIC: ${m.cnic || 'N/A'}`;
+    if (m.cnicUrl) line += `, CNIC Doc: ${m.cnicUrl}`;
+    return line + ')';
+  }).join('\n');
 }
 
 // Sequential registration number per sheet (caller must hold the script lock).

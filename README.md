@@ -148,6 +148,7 @@ site.webmanifest
 backend/
   Code.js             # Public API: config, uploads, registration
   Admin.js            # Management API: users, sessions, review updates, logs
+  SuperAdmin.js       # Super Admin API: edit registrations, games and event config
   appsscript.json     # Manifest (V8, Asia/Karachi, web app: anyone, execute as owner)
   .clasp.json         # Local only (git-ignored): live script ID 12x8FS60…
 data/, reference/     # Original games sheet export and brand artwork
@@ -177,6 +178,7 @@ GitHub Pages updates within about a minute.
 Registrations are reviewed at **https://chhaiderumerfarooq.github.io/tlhsportsfest2027_Management/**. The code is in the separate repo `tlhsportsfest2027_Management`, and the API is in `backend/Admin.js`.
 - **Users** tab: Username | Password | Name | Role (Admin / Verifier / Viewer) | Active | Last Login. A password you type is replaced with a salted hash right away.
 - **Logs** tab: every dashboard login and change (time, user, Reg ID, field, old → new).
+- **Super Admin** role (`Role` = `Super Admin`): everything an Admin can do, plus edit any field of any registration (including the squad roster), edit the games list (names, categories, formats, age groups, fees, team sizes, Active, order), and edit event settings (open/closed, deadlines, bank details, name, tagline). These changes go live on the public form immediately and are logged. API in `backend/SuperAdmin.js`.
 - Review columns appended to both registration tabs: `Payment Check`, `ID Check`, `Reviewed By`, `Reviewed At`, `Admin Notes`. `Verification Status` is kept in sync.
 
 ### Admin utilities
